@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>청동기 시대 시간 여행</title>
+  <!-- Tailwind CSS 로드 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 가독성 좋은 한글 웹폰트 (Noto Sans KR / Jua) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            sand: '#FAF3E0',
+            clay: '#EBD9B4',
+            ochre: '#C68B59',
+            earth: '#865439',
+            bronze: '#2E6F65',
+            bronzeDark: '#1E4D46',
+            bronzeLight: '#4CA193',
+            gold: '#D4A017',
+            goldLight: '#F3D27A',
+            ink: '#3B2F2F'
+          },
+          fontFamily: {
+            title: ['"Jua"', '"Noto Sans KR"', 'sans-serif'],
+            body: ['"Noto Sans KR"', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* 커스텀 스타일 및 애니메이션 */
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #FAF3E0;
+      background-image:
+        radial-gradient(#E6D5B8 1.2px, transparent 1.2px),
+        radial-gradient(#E6D5B8 1.2px, #FAF3E0 1.2px);
+      background-size: 40px 40px;
+      background-position: 0 0, 20px 20px;
+      color: #3B2F2F;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-title {
+      font-family: 'Jua', 'Noto Sans KR', sans-serif;
+    }
+
+    /* 게이지 변화 팝업 애니메이션 */
+    @keyframes floatUpFade {
+      0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+      70% {
+        opacity: 1;
+        transform: translateY(-24px) scale(1.12);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-38px) scale(0.95);
+      }
+    }
+
+    .delta-popup {
+      animation: floatUpFade 1.5s ease-out forwards;
+      pointer-events: none;
+    }
+
+    /* 카드 등장 애니메이션 */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-enter {
+      animation: fadeSlideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 모달 팝인 애니메이션 */
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 터치 버튼 눌림 효과 */
+    .touch-card {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+    }
+    .touch-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px -6px rgba(59, 47, 47, 0.18);
+    }
+    .touch-card:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    /* 게이지 바 부드러운 이동 */
+    .gauge-fill {
+      transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 스크롤바 깔끔하게 */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F4E9D2;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #C68B59;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-goldLight selection:text-ink">
+
+  <!-- 상단 고정 상태바 (게임 진행 중에 표시) -->
+  <header id="hud" class="hidden sticky top-0 z-30 bg-sand/95 backdrop-blur-md border-b-4 border-ochre/40 shadow-md">
+    <div class="max-w-4xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3">
+      <!-- 진행 단계 표시 -->
+      <div class="flex items-center justify-between mb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-bronze text-white text-lg shadow">⏳</span>
+          <span class="font-title text-lg sm:text-xl text-bronzeDark">청동기 시대 시간 여행</span>
+        </div>
+        <div class="flex items-center gap-2 bg-clay px-3.5 py-1 rounded-full border-2 border-ochre/40">
+          <span class="text-sm font-bold text-earth">진행 단계</span>
+          <span id="step-indicator" class="font-title text-lg sm:text-xl text-bronzeDark">1/5</span>
+        </div>
+      </div>
+
+      <!-- 4개 게이지 영역 -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <!-- 식량 -->
+        <div class="relative bg-white/90 rounded-2xl p-2 sm:p-2.5 border-2 border-clay shadow-sm">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-sm sm:text-base flex items-center gap-1">🌾 식량</span>
+            <span id="val-food" class="font-title text-lg sm:text-xl text-amber-700">20</span>
+          </div>
+          <div class="w-full h-3 bg-clay/70 rounded-full overflow-hidden">
+            <div id="bar-food" class="gauge-fill h-full bg-gradient-to-r from-amber-500 to-yellow-400 rounded-full" style="width: 25%"></div>
+          </div>
+          <div id="pop-food" class="absolute right-2 -top-1 text-base font-black"></div>
+        </div>
+
+        <!-- 방어 -->
+        <div class="relative bg-white/90 rounded-2xl p-2 sm:p-2.5 border-2 border-clay shadow-sm">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-sm sm:text-base flex items-center gap-1">🛡️ 방어</span>
+            <span id="val-defense" class="font-title text-lg sm:text-xl text-bronze">20</span>
+          </div>
+          <div class="w-full h-3 bg-clay/70 rounded-full overflow-hidden">
+            <div id="bar-defense" class="gauge-fill h-full bg-gradient-to-r from-bronze to-bronzeLight rounded-full" style="width: 25%"></div>
+          </div>
+          <div id="pop-defense" class="absolute right-2 -top-1 text-base font-black"></div>
+        </div>
+
+        <!-- 권위 -->
+        <div class="relative bg-white/90 rounded-2xl p-2 sm:p-2.5 border-2 border-clay shadow-sm">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-sm sm:text-base flex items-center gap-1">👑 권위</span>
+            <span id="val-authority" class="font-title text-lg sm:text-xl text-purple-800">20</span>
+          </div>
+          <div class="w-full h-3 bg-clay/70 rounded-full overflow-hidden">
+            <div id="bar-authority" class="gauge-fill h-full bg-gradient-to-r from-purple-700 to-fuchsia-500 rounded-full" style="width: 25%"></div>
+          </div>
+          <div id="pop-authority" class="absolute right-2 -top-1 text-base font-black"></div>
+        </div>
+
+        <!-- 공동체 -->
+        <div class="relative bg-white/90 rounded-2xl p-2 sm:p-2.5 border-2 border-clay shadow-sm">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-sm sm:text-base flex items-center gap-1">🤝 공동체</span>
+            <span id="val-community" class="font-title text-lg sm:text-xl text-orange-700">20</span>
+          </div>
+          <div class="w-full h-3 bg-clay/70 rounded-full overflow-hidden">
+            <div id="bar-community" class="gauge-fill h-full bg-gradient-to-r from-orange-500 to-rose-400 rounded-full" style="width: 25%"></div>
+          </div>
+          <div id="pop-community" class="absolute right-2 -top-1 text-base font-black"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col justify-center">
+
+    <!-- 1. 시작 화면 -->
+    <section id="screen-start" class="animate-enter text-center bg-white/90 rounded-3xl p-6 sm:p-10 border-4 border-ochre/40 shadow-xl">
+      <!-- 인라인 SVG 일러스트 (고인돌 & 비파형 동검 느낌) -->
+      <div class="mx-auto w-40 h-28 sm:w-52 sm:h-36 mb-4 flex items-center justify-center">
+        <svg viewBox="0 0 220 140" class="w-full h-full drop-shadow-md" aria-hidden="true">
+          <!-- 태양 / 청동 거울 느낌 -->
+          <circle cx="110" cy="48" r="34" fill="#F3D27A" opacity="0.85" />
+          <circle cx="110" cy="48" r="24" fill="#D4A017" opacity="0.35" />
+          <!-- 언덕 -->
+          <path d="M10 128 Q65 92 125 110 T210 128 Z" fill="#C68B59" opacity="0.45" />
+          <path d="M0 132 Q110 108 220 132 L220 140 L0 140 Z" fill="#2E6F65" opacity="0.85" />
+          <!-- 고인돌 받침돌 -->
+          <rect x="64" y="88" width="22" height="36" rx="4" fill="#8D7B68" />
+          <rect x="134" y="88" width="22" height="36" rx="4" fill="#8D7B68" />
+          <!-- 고인돌 덮개돌 -->
+          <path d="M38 80 Q44 60 110 58 Q176 60 182 82 Q180 94 110 92 Q40 94 38 80 Z" fill="#A4907C" stroke="#6E5D4F" stroke-width="3" />
+          <!-- 벼 이삭 -->
+          <path d="M32 124 Q24 106 34 92" stroke="#D4A017" stroke-width="4" fill="none" stroke-linecap="round" />
+          <path d="M188 124 Q196 106 186 92" stroke="#D4A017" stroke-width="4" fill="none" stroke-linecap="round" />
+        </svg>
+      </div>
+
+      <span class="inline-block px-4 py-1.5 rounded-full bg-bronze/15 text-bronzeDark font-bold text-sm sm:text-base mb-3">
+        초등학교 5학년 사회 · 역사 갈림길 게임
+      </span>
+
+      <h1 class="font-title text-4xl sm:text-6xl text-bronzeDark tracking-wide mb-4">
+        청동기 시대 시간 여행
+      </h1>
+
+      <p class="text-lg sm:text-xl text-ink/90 leading-relaxed max-w-2xl mx-auto mb-6 font-medium">
+        타임머신을 타고 청동기 시대 강가 마을로 왔어요!<br class="hidden sm:inline" />
+        5개의 갈림길에서 선택을 내리면 <strong class="text-amber-700">식량</strong>, <strong class="text-bronze">방어</strong>, <strong class="text-purple-800">권위</strong>, <strong class="text-orange-700">공동체</strong>가 달라지고, 마지막에 우리 마을의 결말이 정해집니다.
+      </p>
+
+      <!-- 간단한 안내 배지 -->
+      <div class="flex flex-wrap justify-center gap-2 sm:gap-3 mb-8 text-sm sm:text-base font-bold text-earth">
+        <span class="px-3.5 py-1.5 rounded-xl bg-sand border border-ochre/40">📍 총 5단계 선택</span>
+        <span class="px-3.5 py-1.5 rounded-xl bg-sand border border-ochre/40">🏆 3가지 마을 결말</span>
+        <span class="px-3.5 py-1.5 rounded-xl bg-sand border border-ochre/40">📱 태블릿 터치 최적화</span>
+      </div>
+
+      <button id="btn-start" type="button"
+        class="touch-card w-full sm:w-auto px-10 py-4 sm:py-5 rounded-2xl bg-gradient-to-b from-bronzeLight to-bronze text-white font-title text-2xl sm:text-3xl shadow-lg border-b-4 border-bronzeDark hover:brightness-105 cursor-pointer">
+        🚀 여행 시작하기
+      </button>
+    </section>
+
+    <!-- 2. 게임 진행 화면 -->
+    <section id="screen-game" class="hidden animate-enter">
+      <!-- 단계 제목 & 도입 카드 -->
+      <div class="bg-white/95 rounded-3xl p-5 sm:p-8 border-4 border-ochre/40 shadow-xl mb-5 sm:mb-6">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <span id="stage-badge" class="px-3.5 py-1 rounded-full bg-goldLight text-ink font-title text-lg sm:text-xl border-2 border-gold/60">
+            1단계
+          </span>
+          <span id="stage-theme" class="px-3.5 py-1 rounded-full bg-bronze/15 text-bronzeDark font-bold text-sm sm:text-base">
+            주거 입지와 벼농사
+          </span>
+        </div>
+
+        <h2 id="stage-title" class="font-title text-2xl sm:text-4xl text-bronzeDark mb-3">
+          1단계. 터 잡기 (주거 입지와 벼농사)
+        </h2>
+
+        <div class="bg-sand rounded-2xl p-4 sm:p-5 border-l-8 border-gold">
+          <p id="stage-intro" class="text-lg sm:text-2xl font-semibold text-ink leading-relaxed">
+            "타임머신이 멈춘 곳은 강가 옆. 벼농사를 시작하려면 마을 터를 먼저 잡아야 해."
+          </p>
+        </div>
+      </div>
+
+      <!-- 선택지 안내 문구 -->
+      <p class="text-center font-bold text-earth text-base sm:text-lg mb-3">
+        👇 아래 세 가지 갈림길 중 하나를 골라 터치하세요!
+      </p>
+
+      <!-- A, B, C 선택지 카드 영역 -->
+      <div id="choices-container" class="grid grid-cols-1 gap-3.5 sm:gap-4">
+        <!-- JS로 동적 생성 -->
+      </div>
+    </section>
+
+    <!-- 3. 결말 화면 -->
+    <section id="screen-ending" class="hidden animate-enter">
+      <div class="bg-white/95 rounded-3xl p-6 sm:p-9 border-4 border-ochre/40 shadow-xl text-center">
+        <span class="inline-block px-4 py-1 rounded-full bg-goldLight text-ink font-bold text-sm sm:text-base border border-gold mb-3">
+          시간 여행 완료! · 5/5단계
+        </span>
+
+        <div id="ending-icon" class="text-6xl sm:text-7xl mb-2">🏡</div>
+        <h2 id="ending-title" class="font-title text-3xl sm:text-5xl text-bronzeDark mb-3">
+          균형 잡힌 청동기 마을
+        </h2>
+        <p id="ending-desc" class="text-lg sm:text-xl text-ink/90 leading-relaxed max-w-2xl mx-auto mb-6 font-medium">
+          결말 설명이 들어갑니다.
+        </p>
+
+        <!-- 최종 4개 게이지 요약 -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-7">
+          <div class="bg-sand rounded-2xl p-3 border-2 border-clay">
+            <div class="text-sm sm:text-base font-bold text-earth">🌾 식량</div>
+            <div id="end-food" class="font-title text-3xl text-amber-700 mt-1">0</div>
+          </div>
+          <div class="bg-sand rounded-2xl p-3 border-2 border-clay">
+            <div class="text-sm sm:text-base font-bold text-earth">🛡️ 방어</div>
+            <div id="end-defense" class="font-title text-3xl text-bronze mt-1">0</div>
+          </div>
+          <div class="bg-sand rounded-2xl p-3 border-2 border-clay">
+            <div class="text-sm sm:text-base font-bold text-earth">👑 권위</div>
+            <div id="end-authority" class="font-title text-3xl text-purple-800 mt-1">0</div>
+          </div>
+          <div class="bg-sand rounded-2xl p-3 border-2 border-clay">
+            <div class="text-sm sm:text-base font-bold text-earth">🤝 공동체</div>
+            <div id="end-community" class="font-title text-3xl text-orange-700 mt-1">0</div>
+          </div>
+        </div>
+
+        <!-- 내가 내린 선택 요약 카드 -->
+        <div class="text-left bg-sand/70 rounded-2xl p-4 sm:p-6 border-2 border-ochre/30 mb-7">
+          <h3 class="font-title text-xl sm:text-2xl text-bronzeDark mb-3 flex items-center gap-2">
+            📜 내가 내린 선택 요약 카드
+          </h3>
+          <div id="summary-list" class="space-y-2.5">
+            <!-- JS로 1~5단계 선택 기록 생성 -->
+          </div>
+        </div>
+
+        <!-- 하단 버튼 영역 -->
+        <div class="flex flex-col sm:flex-row justify-center gap-3 sm:gap-4">
+          <button id="btn-restart" type="button"
+            class="touch-card px-8 py-4 rounded-2xl bg-gradient-to-b from-bronzeLight to-bronze text-white font-title text-xl sm:text-2xl shadow-lg border-b-4 border-bronzeDark cursor-pointer">
+            🔄 다시 시간 여행하기
+          </button>
+          <button id="btn-toggle-guide" type="button"
+            class="touch-card px-7 py-4 rounded-2xl bg-clay text-ink font-title text-xl sm:text-2xl shadow-md border-b-4 border-ochre cursor-pointer">
+            📚 교과 개념 요약 보기
+          </button>
+        </div>
+
+        <!-- 교사용 교과 개념 요약 토글 패널 -->
+        <div id="teacher-guide" class="hidden mt-6 text-left bg-emerald-50/90 rounded-2xl p-5 sm:p-6 border-2 border-bronze/40">
+          <h4 class="font-title text-xl sm:text-2xl text-bronzeDark mb-3">
+            👩‍🏫 교과 개념 요약 (5학년 사회 · 청동기 시대의 삶)
+          </h4>
+          <ul class="space-y-2.5 text-base sm:text-lg text-ink leading-relaxed list-disc pl-5">
+            <li><strong>주거 입지와 벼농사:</strong> 홍수를 피하고 물을 얻기 좋은 구릉·평야 지대(배산임수)에 마을이 발달하며 벼농사가 시작되었습니다.</li>
+            <li><strong>간석기와 잉여 생산물:</strong> 반달돌칼 같은 간석기를 사용해 수확 효율이 높아졌고, 남는 곡식(잉여 생산물)을 저장하게 되었습니다.</li>
+            <li><strong>계급 분화와 고인돌:</strong> 재산과 힘의 차이가 생기며 지배층(군장)이 등장했고, 많은 인력을 동원해 만든 <strong>고인돌</strong>은 계급 사회의 대표적인 증거입니다.</li>
+            <li><strong>청동기의 쓰임:</strong> 청동기는 귀하고 비싸서 농기구보다 <strong>비파형 동검</strong>·<strong>거친무늬거울</strong> 같은 무기나 제사용 의식구로 주로 쓰였습니다.</li>
+            <li><strong>방어 취락과 공동체:</strong> 마을 사이의 갈등에 대비해 목책·환호 등 방어 시설을 갖추고, 규칙과 타협으로 공동체를 유지하려 했습니다.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 선택 직후 결과 모달 -->
+  <div id="result-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-sm">
+    <div class="animate-pop w-full max-w-2xl bg-white rounded-3xl p-5 sm:p-7 border-4 border-ochre/60 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <!-- 상단 배지 (정답 / 아쉬운 선택) -->
+      <div class="flex items-center justify-between mb-3">
+        <span id="modal-badge" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full font-title text-lg sm:text-xl">
+          <!-- JS 주입 -->
+        </span>
+        <span id="modal-picked" class="font-bold text-sm sm:text-base text-earth bg-sand px-3 py-1 rounded-full">
+          선택: A
+        </span>
+      </div>
+
+      <!-- 선택한 대본 (스토리 반응) -->
+      <div class="bg-sand rounded-2xl p-4 sm:p-5 border-2 border-clay mb-4">
+        <p id="modal-script" class="text-lg sm:text-2xl font-bold text-ink leading-relaxed">
+          "선택한 대본이 여기에 표시됩니다."
+        </p>
+      </div>
+
+      <!-- 역사 한 줄 해설 -->
+      <div class="bg-bronze/10 rounded-2xl p-4 border-l-8 border-bronze mb-4">
+        <div class="text-sm font-bold text-bronzeDark mb-1">💡 역사 한 줄 해설</div>
+        <p id="modal-explanation" class="text-base sm:text-lg font-medium text-ink leading-relaxed">
+          해설 문장이 여기에 표시됩니다.
+        </p>
+      </div>
+
+      <!-- 틀렸을 때만 눈에 띄게 표시되는 한 줄 정답 + 이유 -->
+      <div id="modal-correction" class="hidden bg-amber-50 rounded-2xl p-4 border-2 border-amber-400 mb-4">
+        <p id="modal-correction-text" class="text-base sm:text-lg font-bold text-amber-900 leading-relaxed">
+          <!-- JS 주입 -->
+        </p>
+      </div>
+
+      <!-- 게이지 변화량 표시 -->
+      <div class="mb-5">
+        <div class="text-sm font-bold text-earth mb-2">📊 게이지 변화</div>
+        <div id="modal-deltas" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <!-- JS 주입 -->
+        </div>
+      </div>
+
+      <!-- 다음 장면 버튼 -->
+      <button id="btn-next" type="button"
+        class="touch-card w-full py-4 rounded-2xl bg-gradient-to-b from-bronzeLight to-bronze text-white font-title text-2xl shadow-lg border-b-4 border-bronzeDark cursor-pointer">
+        다음 장면으로 ➡️
+      </button>
+    </div>
+  </div>
+
+  <!-- 하단 푸터 -->
+  <footer class="text-center py-3 text-xs sm:text-sm text-earth/80 font-medium">
+    초등학교 5학년 사회 · 청동기 시대의 삶 시간 여행 게임
+  </footer>
+
+  <script>
+    /**
+     * 5단계 문제 데이터 (제공된 텍스트 토씨 하나 틀리지 않고 그대로 사용)
+     */
+    const STAGES = [
+      {
+        step: 1,
+        title: "1단계. 터 잡기 (주거 입지와 벼농사)",
+        theme: "주거 입지와 벼농사",
+        intro: "타임머신이 멈춘 곳은 강가 옆. 벼농사를 시작하려면 마을 터를 먼저 잡아야 해.",
+        correctKey: "B",
+        correctionText: "정답 B. 뒤는 산, 앞은 논농사 구릉 (배산임수) — 홍수를 피하고 벼농사를 짓기에 알맞아 마을이 발달했기 때문이야.",
+        choices: [
+          {
+            key: "A",
+            label: "물이 가까운 낮은 습지",
+            script: "물 길러 다니기는 편하지만, 장마가 오자 움집 바닥까지 진흙탕이 됐어.",
+            explanation: "잦은 홍수와 습기 때문에 청동기 사람들은 물가보다 조금 높은 지대를 선호했어.",
+            delta: { food: 5, defense: -15, authority: 0, community: -5 }
+          },
+          {
+            key: "B",
+            label: "뒤는 산, 앞은 논농사 구릉 (배산임수)",
+            script: "등 뒤로 바람을 막아 주고 앞에는 벼가 자랄 논이 펼쳐져. 마을의 뼈대가 잡힌다!",
+            explanation: "정착과 벼농사가 자리 잡으며 구릉·평야 지대의 취락이 발달했어.",
+            delta: { food: 20, defense: 15, authority: 5, community: 10 }
+          },
+          {
+            key: "C",
+            label: "사냥만 유리한 깊은 산속",
+            script: "사슴은 보이지만 밭을 일굴 땅이 부족해. 겨울이 오기 전에 마음이 조급해져.",
+            explanation: "청동기 시대에는 채집·사냥보다 농경의 비중이 커지며 생활 공간이 달라졌어.",
+            delta: { food: -15, defense: 10, authority: -5, community: -10 }
+          }
+        ]
+      },
+      {
+        step: 2,
+        title: "2단계. 수확의 기술 (간석기와 잉여 생산물)",
+        theme: "간석기와 잉여 생산물",
+        intro: "황금빛 이삭이 익었어. 어떻게 거두고 남길지가 우리 마을의 미래를 정해.",
+        correctKey: "A",
+        correctionText: "정답 A. 반달돌칼로 이삭만 수확해 저장 — 간석기를 써야 수확 효율이 높아지고 남는 곡식을 저장할 수 있기 때문이야.",
+        choices: [
+          {
+            key: "A",
+            label: "반달돌칼로 이삭만 수확해 저장",
+            script: "손바닥에 쏙 들어오는 반달돌칼로 슥삭! 남는 곡식이 독에 차곡차곡 쌓인다.",
+            explanation: "간석기 발달로 수확 효율이 높아지며 저장 가능한 잉여 생산물이 생겼어.",
+            delta: { food: 25, defense: 0, authority: 10, community: 10 }
+          },
+          {
+            key: "B",
+            label: "깬 돌로 대충 베기",
+            script: "날이 무뎌 이삭이 줄기째 꺾이고 땅에 떨어져. 수확량이 기대보다 적어.",
+            explanation: "구석기식 뗀석기만으로는 정교한 농경 수확과 보관이 어려웠어.",
+            delta: { food: -10, defense: 0, authority: -5, community: -5 }
+          },
+          {
+            key: "C",
+            label: "수확을 미루고 채집만 고집",
+            script: "익숙한 방식만 믿다가 들짐승과 이웃에게 밭을 내주고 말았어.",
+            explanation: "잉여 생산물이 쌓이지 않으면 마을 규모를 유지하기 어려워져.",
+            delta: { food: -20, defense: -5, authority: -10, community: -10 }
+          }
+        ]
+      },
+      {
+        step: 3,
+        title: "3단계. 거대한 돌 (계급 분화와 노동 동원)",
+        theme: "계급 분화와 노동 동원",
+        intro: "마을을 이끌던 어른이 세상을 떠났어. 커다란 고인돌을 세우자는 목소리가 높아.",
+        correctKey: "A",
+        correctionText: "정답 A. 마을 전체를 동원해 대형 고인돌 축조 — 고인돌은 지배층의 권력과 계급 사회를 대표하는 유산이기 때문이야.",
+        choices: [
+          {
+            key: "A",
+            label: "마을 전체를 동원해 대형 고인돌 축조",
+            script: "수십 명이 밧줄을 당기자 거대한 돌이 움직여. 웅장하지만 밭일할 손이 줄었어.",
+            explanation: "고인돌은 지배층의 권력과 많은 인력을 움직일 수 있었던 계급 사회의 흔적이야.",
+            delta: { food: -15, defense: 5, authority: 30, community: -5 }
+          },
+          {
+            key: "B",
+            label: "가족 단위로 작은 돌무덤만 제작",
+            script: "과한 동원 대신 분수를 지켰어. 무덤은 작지만 서로 눈치 보는 일은 덜해.",
+            explanation: "무덤의 크기 차이는 재산과 지위의 차이를 보여주는 중요한 단서야.",
+            delta: { food: 5, defense: 0, authority: -10, community: 15 }
+          },
+          {
+            key: "C",
+            label: "무덤 없이 강에 수장",
+            script: "흔적을 남기지 않자 일부 세력이 불만을 품어. '우리 어른의 업적은 어디에?'라며 수군거려.",
+            explanation: "당시 공동체에서는 장례와 기념 행위가 결속과 권위를 드러내는 수단이기도 했어.",
+            delta: { food: 0, defense: -5, authority: -20, community: -15 }
+          }
+        ]
+      },
+      {
+        step: 4,
+        title: "4단계. 빛나는 금속 (청동기의 실제 쓰임)",
+        theme: "청동기의 실제 쓰임",
+        intro: "멀리서 온 교역상이 반짝이는 청동 물건을 내놓아. 어디에 쓸까?",
+        correctKey: "B",
+        correctionText: "정답 B. 비파형 동검·거친무늬거울로 무기·제사구 확보 — 청동기는 귀해서 농기구보다 무기나 제사용으로 쓰였기 때문이야.",
+        choices: [
+          {
+            key: "A",
+            label: "농기구(호미·낫)로 대량 제작 시도",
+            script: "청동이 너무 귀해 몇 자루 못 만들고 끝났어. 밭일은 여전히 돌과 나무 도구가 맡아.",
+            explanation: "청동기는 희소하고 비싸서 실제 농기구로는 널리 쓰이지 못했어.",
+            delta: { food: 5, defense: -10, authority: -10, community: 5 }
+          },
+          {
+            key: "B",
+            label: "비파형 동검·거친무늬거울로 무기·제사구 확보",
+            script: "햇빛을 받은 청동 거울과 검이 위엄을 뿜어. 마을의 중심이 단단해졌어!",
+            explanation: "한반도 청동기 문화에서는 무기·제사용 의식구가 지배자의 권위를 상징했어.",
+            delta: { food: 0, defense: 25, authority: 25, community: -5 }
+          },
+          {
+            key: "C",
+            label: "전부 녹여 장신구로만 가공",
+            script: "반짝이는 패용품은 늘었지만, 밖에서 위협이 닥치자 방패가 부족해져.",
+            explanation: "자원을 어떤 목적에 배분하느냐에 따라 생존과 권력 구조가 달라져.",
+            delta: { food: -5, defense: -15, authority: 15, community: 0 }
+          }
+        ]
+      },
+      {
+        step: 5,
+        title: "5단계. 위기와 규칙 (방어 취락과 공동체)",
+        theme: "방어 취락과 공동체",
+        intro: "가뭄 끝에 물길 다툼이 터졌어. 우리 마을의 마지막 선택은?",
+        correctKey: "A",
+        correctionText: "정답 A. 목책·환호 정비 + 곡식 일부 공유 협상 — 마을을 지키면서도 대화와 타협으로 갈등을 줄이는 것이 중요했기 때문이야.",
+        choices: [
+          {
+            key: "A",
+            label: "목책·환호 정비 + 곡식 일부 공유 협상",
+            script: "울타리와 도랑으로 지키되, 대화의 문도 열어 뒀어. 긴장 속에서도 길이 열려!",
+            explanation: "갈등이 커진 청동기 시대에는 방어 취락을 갖추는 한편 규칙과 타협도 필요했어.",
+            delta: { food: -10, defense: 20, authority: 10, community: 25 }
+          },
+          {
+            key: "B",
+            label: "방어 없이 기습 공격만 감행",
+            script: "순간 승리는 거뒀지만 보복의 불씨가 남아, 밤마다 초소에서 잠을 설쳐.",
+            explanation: "무력 충돌만 반복되면 마을 간 갈등이 고착화되기 쉬워.",
+            delta: { food: 10, defense: -10, authority: 15, community: -25 }
+          },
+          {
+            key: "C",
+            label: "방어 시설을 버리고 흩어져 이동",
+            script: "당장 싸움은 피했지만, 애써 일군 논과 저장고가 텅 비어 버렸어.",
+            explanation: "정착 농경 사회에서는 삶의 터전을 포기할 때의 손실이 매우 커.",
+            delta: { food: -25, defense: -20, authority: -15, community: -10 }
+          }
+        ]
+      }
+    ];
+
+    /**
+     * 게임 상태 관리
+     */
+    const INITIAL_STATS = { food: 20, defense: 20, authority: 20, community: 20 };
+    const STAT_META = [
+      { key: "food", label: "식량", icon: "🌾" },
+      { key: "defense", label: "방어", icon: "🛡️" },
+      { key: "authority", label: "권위", icon: "👑" },
+      { key: "community", label: "공동체", icon: "🤝" }
+    ];
+
+    let state = {
+      currentIndex: 0,
+      stats: { ...INITIAL_STATS },
+      history: [] // { step, title, chosenKey, chosenLabel, isCorrect }
+    };
+
+    // DOM 요소 캐싱
+    const hud = document.getElementById("hud");
+    const stepIndicator = document.getElementById("step-indicator");
+    const screenStart = document.getElementById("screen-start");
+    const screenGame = document.getElementById("screen-game");
+    const screenEnding = document.getElementById("screen-ending");
+
+    const stageBadge = document.getElementById("stage-badge");
+    const stageTheme = document.getElementById("stage-theme");
+    const stageTitle = document.getElementById("stage-title");
+    const stageIntro = document.getElementById("stage-intro");
+    const choicesContainer = document.getElementById("choices-container");
+
+    const resultModal = document.getElementById("result-modal");
+    const modalBadge = document.getElementById("modal-badge");
+    const modalPicked = document.getElementById("modal-picked");
+    const modalScript = document.getElementById("modal-script");
+    const modalExplanation = document.getElementById("modal-explanation");
+    const modalCorrection = document.getElementById("modal-correction");
+    const modalCorrectionText = document.getElementById("modal-correction-text");
+    const modalDeltas = document.getElementById("modal-deltas");
+    const btnNext = document.getElementById("btn-next");
+
+    const teacherGuide = document.getElementById("teacher-guide");
+    const btnToggleGuide = document.getElementById("btn-toggle-guide");
+
+    /**
+     * 게이지 UI 업데이트 및 증감 팝업 표시
+     * 막대바의 최대 기준치는 80으로 잡아 변화가 시원하게 보이도록 설계
+     */
+    function updateHUD(deltas = null) {
+      stepIndicator.textContent = `${Math.min(state.currentIndex + 1, STAGES.length)}/${STAGES.length}`;
+
+      STAT_META.forEach(({ key }) => {
+        const val = state.stats[key];
+        const valEl = document.getElementById(`val-${key}`);
+        const barEl = document.getElementById(`bar-${key}`);
+        const popEl = document.getElementById(`pop-${key}`);
+
+        valEl.textContent = val;
+        // 막대바 폭 계산 (0 ~ 100%)
+        const pct = Math.max(0, Math.min(100, (val / 80) * 100));
+        barEl.style.width = `${pct}%`;
+
+        // 증감 팝업 표시
+        if (deltas && deltas[key] !== 0) {
+          const d = deltas[key];
+          popEl.className = `absolute right-2 -top-1 text-base font-black delta-popup ${
+            d > 0 ? "text-emerald-600" : "text-rose-600"
+          }`;
+          popEl.textContent = d > 0 ? `+${d}` : `${d}`;
+          // 애니메이션 재시작 트릭
+          void popEl.offsetWidth;
+          popEl.classList.add("delta-popup");
+        } else if (popEl) {
+          popEl.textContent = "";
+          popEl.classList.remove("delta-popup");
+        }
+      });
+    }
+
+    /**
+     * 게임 시작 / 초기화
+     */
+    function startGame() {
+      state = {
+        currentIndex: 0,
+        stats: { ...INITIAL_STATS },
+        history: []
+      };
+
+      screenStart.classList.add("hidden");
+      screenEnding.classList.add("hidden");
+      teacherGuide.classList.add("hidden");
+      btnToggleGuide.textContent = "📚 교과 개념 요약 보기";
+
+      hud.classList.remove("hidden");
+      screenGame.classList.remove("hidden");
+
+      updateHUD();
+      renderStage();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    /**
+     * 현재 단계 화면 렌더링
+     */
+    function renderStage() {
+      const stage = STAGES[state.currentIndex];
+      stageBadge.textContent = `${stage.step}단계`;
+      stageTheme.textContent = stage.theme;
+      stageTitle.textContent = stage.title;
+      stageIntro.textContent = `"${stage.intro}"`;
+
+      choicesContainer.innerHTML = "";
+      const keyColors = {
+        A: "bg-amber-600",
+        B: "bg-bronze",
+        C: "bg-earth"
+      };
+
+      stage.choices.forEach((choice) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className =
+          "touch-card w-full text-left bg-white rounded-2xl p-4 sm:p-5 border-3 border-2 border-clay hover:border-bronze shadow-md flex items-center gap-4 cursor-pointer";
+        btn.innerHTML = `
+          <span class="flex-shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl ${keyColors[choice.key]} text-white font-title text-2xl sm:text-3xl flex items-center justify-center shadow">
+            ${choice.key}
+          </span>
+          <span class="text-lg sm:text-2xl font-bold text-ink leading-snug">
+            ${choice.label}
+          </span>
+        `;
+        btn.addEventListener("click", () => handleChoice(choice));
+        choicesContainer.appendChild(btn);
+      });
+
+      // 카드 진입 애니메이션 재실행
+      screenGame.classList.remove("animate-enter");
+      void screenGame.offsetWidth;
+      screenGame.classList.add("animate-enter");
+    }
+
+    /**
+     * 선택지 클릭 처리 -> 게이지 반영 & 모달 오픈
+     */
+    function handleChoice(choice) {
+      const stage = STAGES[state.currentIndex];
+      const isCorrect = choice.key === stage.correctKey;
+
+      // 게이지 업데이트
+      STAT_META.forEach(({ key }) => {
+        state.stats[key] += choice.delta[key];
+      });
+      updateHUD(choice.delta);
+
+      // 선택 기록 저장
+      state.history.push({
+        step: stage.step,
+        title: stage.title,
+        chosenKey: choice.key,
+        chosenLabel: choice.label,
+        isCorrect
+      });
+
+      // 모달 내용 구성
+      if (isCorrect) {
+        modalBadge.className =
+          "inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full font-title text-lg sm:text-xl bg-emerald-100 text-emerald-800 border-2 border-emerald-400";
+        modalBadge.textContent = "🏅 훌륭한 선택! (역사 핵심 정답)";
+        modalCorrection.classList.add("hidden");
+      } else {
+        modalBadge.className =
+          "inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full font-title text-lg sm:text-xl bg-rose-100 text-rose-800 border-2 border-rose-300";
+        modalBadge.textContent = "🤔 아쉬운 선택!";
+        modalCorrection.classList.remove("hidden");
+        modalCorrectionText.textContent = `아쉬운 선택! 역사 속 추천 선택은 [${stage.correctionText}]`;
+      }
+
+      modalPicked.textContent = `내 선택: ${choice.key}`;
+      modalScript.textContent = `"${choice.script}"`;
+      modalExplanation.textContent = choice.explanation;
+
+      // 게이지 변화 카드 렌더링
+      modalDeltas.innerHTML = STAT_META.map(({ key, label, icon }) => {
+        const d = choice.delta[key];
+        const colorClass =
+          d > 0
+            ? "bg-emerald-50 border-emerald-300 text-emerald-700"
+            : d < 0
+            ? "bg-rose-50 border-rose-300 text-rose-700"
+            : "bg-gray-50 border-gray-200 text-gray-500";
+        const signText = d > 0 ? `+${d}` : `${d}`;
+        return `
+          <div class="rounded-xl p-2.5 border-2 text-center ${colorClass}">
+            <div class="text-xs sm:text-sm font-bold text-ink/80">${icon} ${label}</div>
+            <div class="font-title text-xl sm:text-2xl">${signText}</div>
+          </div>
+        `;
+      }).join("");
+
+      // 마지막 단계면 버튼 문구 변경
+      btnNext.textContent =
+        state.currentIndex === STAGES.length - 1
+          ? "🏆 우리 마을 결말 보기"
+          : "다음 장면으로 ➡️";
+
+      resultModal.classList.remove("hidden");
+    }
+
+    /**
+     * 다음 장면으로 이동 또는 결말 화면 표시
+     */
+    function goNext() {
+      resultModal.classList.add("hidden");
+
+      if (state.currentIndex < STAGES.length - 1) {
+        state.currentIndex += 1;
+        updateHUD();
+        renderStage();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        showEnding();
+      }
+    }
+
+    /**
+     * 결말 판정 및 결말 화면 렌더링
+     * 1. 균형 잡힌 청동기 마을 (식량 >= 25 && 공동체 >= 25 && 방어 >= 20, 또는 네 게이지가 고르게 높을 때)
+     * 2. 거대 권력의 도시국가형 마을 (권위 >= 50 || 방어 >= 45)
+     * 3. 위기의 표류 마을 (그 외 또는 식량 <= 0)
+     */
+    function showEnding() {
+      screenGame.classList.add("hidden");
+      hud.classList.add("hidden");
+      screenEnding.classList.remove("hidden");
+
+      const { food, defense, authority, community } = state.stats;
+
+      let endingIcon = "🏚️";
+      let endingTitle = "위기의 표류 마을";
+      let endingDesc =
+        "자원이 부족하거나 갈등이 커져 마을을 지키기 어려워졌어요. 청동기 시대 사람들이 왜 구릉에 터를 잡고 간석기와 규칙을 활용했는지 다시 살펴보고 도전해 봐요!";
+
+      const allEvenlyHigh =
+        food >= 20 && defense >= 20 && authority >= 20 && community >= 20;
+
+      if (food <= 0) {
+        // 식량이 0 이하이면 무조건 위기 결말
+        endingIcon = "🏚️";
+        endingTitle = "위기의 표류 마을";
+        endingDesc =
+          "곡식이 바닥나 겨울을 나기 힘들어졌어요! 벼농사와 반달돌칼, 저장 기술을 잘 활용해 다시 시간 여행을 떠나 볼까요?";
+      } else if (
+        (food >= 25 && community >= 25 && defense >= 20) ||
+        allEvenlyHigh
+      ) {
+        endingIcon = "🏡";
+        endingTitle = "균형 잡힌 청동기 마을";
+        endingDesc =
+          "배산임수의 터전 위에서 벼농사와 간석기로 식량을 쌓고, 방어와 대화로 공동체를 지켜 냈어요! 오래오래 번영하는 멋진 청동기 마을이 되었답니다.";
+      } else if (authority >= 50 || defense >= 45) {
+        endingIcon = "🏯";
+        endingTitle = "거대 권력의 도시국가형 마을";
+        endingDesc =
+          "강력한 지배자의 권위와 청동 무기, 거대한 고인돌을 갖춘 힘센 마을로 성장했어요! 다만 모두가 함께 살아갈 공동체의 마음도 꼭 챙겨야 해요.";
+      }
+
+      document.getElementById("ending-icon").textContent = endingIcon;
+      document.getElementById("ending-title").textContent = endingTitle;
+      document.getElementById("ending-desc").textContent = endingDesc;
+
+      document.getElementById("end-food").textContent = food;
+      document.getElementById("end-defense").textContent = defense;
+      document.getElementById("end-authority").textContent = authority;
+      document.getElementById("end-community").textContent = community;
+
+      // 내가 내린 선택 요약 카드 채우기
+      const summaryList = document.getElementById("summary-list");
+      summaryList.innerHTML = state.history
+        .map(
+          (item) => `
+          <div class="flex items-start gap-3 bg-white rounded-xl p-3 border border-clay shadow-sm">
+            <span class="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${
+              item.isCorrect
+                ? "bg-emerald-100 text-emerald-700"
+                : "bg-amber-100 text-amber-800"
+            }">
+              ${item.isCorrect ? "O" : "△"}
+            </span>
+            <div class="flex-1">
+              <div class="text-xs sm:text-sm font-bold text-earth">${item.title}</div>
+              <div class="text-sm sm:text-base font-bold text-ink">
+                [${item.chosenKey}] ${item.chosenLabel}
+              </div>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // 이벤트 연결
+    document.getElementById("btn-start").addEventListener("click", startGame);
+    btnNext.addEventListener("click", goNext);
+    document.getElementById("btn-restart").addEventListener("click", startGame);
+
+    btnToggleGuide.addEventListener("click", () => {
+      const isHidden = teacherGuide.classList.contains("hidden");
+      if (isHidden) {
+        teacherGuide.classList.remove("hidden");
+        btnToggleGuide.textContent = "📚 교과 개념 요약 닫기";
+      } else {
+        teacherGuide.classList.add("hidden");
+        btnToggleGuide.textContent = "📚 교과 개념 요약 보기";
+      }
+    });
+  </script>
+</body>
+</html>
